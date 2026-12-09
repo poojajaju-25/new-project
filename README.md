@@ -59,12 +59,23 @@ src/
 - **Motion graphics** — `@remotion/shapes`, `@remotion/paths`, `@remotion/effects` (glow, vignette, light leak, chromatic aberration, LUT colour grading, …).
 - **Media** — `@remotion/media` `<Video>` / `<Audio>` for footage, trimming, speed and volume.
 
+## Effects lab
+
+`src/effects-lab/EffectsShowcase.tsx` (composition `EffectsShowcase`, 24 s) demos 12 effects in brand style:
+Glow, Chromatic Aberration, Zoom Blur, Shine, Light Leak, Pixel Dissolve, Wave, Halftone, Film Burn,
+Long Shadows, Cinematic Grade (vignette + grain), Starburst. Each entry shows the exact parameters to copy.
+
+Effects use WebGL/WebGPU. `remotion.config.ts` defaults to the `vulkan` renderer, which works on GPU-less
+cloud machines. On a machine with a GPU, `REMOTION_GL=angle npm run render ...` is faster. Effect-heavy
+renders are slow in the cloud (~20 s of render time per second of video).
+
 ## Commands
 
 ```bash
 npm install                 # first time only
 npm run studio              # interactive preview/editor (desktop browser)
 npm run render:test         # renders exports/test-video.mp4
+npx remotion render src/index.ts EffectsShowcase exports/effects-showcase.mp4
 npx remotion render src/index.ts <CompositionId> exports/<name>.mp4
 npm run typecheck
 ```

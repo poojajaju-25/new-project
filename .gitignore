@@ -8,3 +8,4 @@ out/
 exports/*
 !exports/.gitkeep
 !exports/test-video.mp4
+!exports/effects-showcase.mp4
