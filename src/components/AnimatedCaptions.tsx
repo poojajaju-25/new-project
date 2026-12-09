@@ -50,7 +50,7 @@ export const AnimatedCaptions: React.FC<Props> = ({captions, activeColor = brand
 					textAlign: 'center',
 					padding: '18px 36px',
 					borderRadius: 24,
-					background: 'rgba(25,25,25,0.75)',
+					...brand.glassStyle,
 					maxWidth: 940,
 					whiteSpace: 'pre-wrap',
 					WebkitTextStroke: '3px #000',

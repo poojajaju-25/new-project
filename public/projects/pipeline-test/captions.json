@@ -1,0 +1,100 @@
+[
+ {
+  "text": "Hey,",
+  "startMs": 0,
+  "endMs": 300,
+  "timestampMs": 150,
+  "confidence": 0.6825135350227356
+ },
+ {
+  "text": " uh,",
+  "startMs": 960,
+  "endMs": 960,
+  "timestampMs": 960,
+  "confidence": 0.0741347074508667
+ },
+ {
+  "text": " hello",
+  "startMs": 1060,
+  "endMs": 1340,
+  "timestampMs": 1200,
+  "confidence": 0.9732687473297119
+ },
+ {
+  "text": " there.",
+  "startMs": 1340,
+  "endMs": 1680,
+  "timestampMs": 1510,
+  "confidence": 0.9906094670295715
+ },
+ {
+  "text": " Well,",
+  "startMs": 2000,
+  "endMs": 2120,
+  "timestampMs": 2060,
+  "confidence": 0.9929338693618774
+ },
+ {
+  "text": " um,",
+  "startMs": 2460,
+  "endMs": 2680,
+  "timestampMs": 2570,
+  "confidence": 0.874833345413208
+ },
+ {
+  "text": " good",
+  "startMs": 3020,
+  "endMs": 3180,
+  "timestampMs": 3100,
+  "confidence": 0.9843869805335999
+ },
+ {
+  "text": " morning.",
+  "startMs": 3180,
+  "endMs": 3560,
+  "timestampMs": 3370,
+  "confidence": 0.9985548853874207
+ },
+ {
+  "text": " Hope",
+  "startMs": 3980,
+  "endMs": 4060,
+  "timestampMs": 4020,
+  "confidence": 0.9186634421348572
+ },
+ {
+  "text": " you're",
+  "startMs": 4060,
+  "endMs": 4320,
+  "timestampMs": 4190,
+  "confidence": 0.9791467189788818
+ },
+ {
+  "text": " having",
+  "startMs": 4320,
+  "endMs": 4580,
+  "timestampMs": 4450,
+  "confidence": 0.9989369511604309
+ },
+ {
+  "text": " a",
+  "startMs": 4580,
+  "endMs": 4800,
+  "timestampMs": 4690,
+  "confidence": 0.9997542500495911
+ },
+ {
+  "text": " good",
+  "startMs": 4800,
+  "endMs": 5000,
+  "timestampMs": 4900,
+  "confidence": 0.9993372559547424
+ },
+ {
+  "text": " day.",
+  "startMs": 5000,
+  "endMs": 5320,
+  "timestampMs": 5160,
+  "confidence": 0.9982261061668396
+ }
+]
