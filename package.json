@@ -1,0 +1,33 @@
+{
+  "name": "onealpha-video-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OneAlpha Ventures AI video editing workspace (Remotion, 1080x1920 @ 30fps)",
+  "scripts": {
+    "studio": "remotion studio",
+    "render:test": "remotion render src/index.ts TestVideo exports/test-video.mp4",
+    "render": "remotion render src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/captions": "^4.0.549",
+    "@remotion/cli": "^4.0.549",
+    "@remotion/effects": "4.0.549",
+    "@remotion/fonts": "4.0.549",
+    "@remotion/layout-utils": "4.0.549",
+    "@remotion/media": "4.0.549",
+    "@remotion/media-utils": "^4.0.549",
+    "@remotion/paths": "4.0.549",
+    "@remotion/shapes": "4.0.549",
+    "@remotion/transitions": "^4.0.549",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.549",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  }
+}

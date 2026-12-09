@@ -1,0 +1,10 @@
+node_modules/
+out/
+.DS_Store
+*.log
+.remotion/
+
+# Rendered videos: keep the folder and the test render, ignore the rest by default
+exports/*
+!exports/.gitkeep
+!exports/test-video.mp4
