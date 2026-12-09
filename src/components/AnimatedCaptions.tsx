@@ -2,6 +2,7 @@ import React, {useMemo} from 'react';
 import {createTikTokStyleCaptions, type Caption} from '@remotion/captions';
 import {interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {fontFamily} from '../fonts';
+import {brand} from '../brand';
 
 type Props = {
 	readonly captions: Caption[];
@@ -11,7 +12,7 @@ type Props = {
 
 // Animated captions: pages of words, the spoken word is highlighted and pops.
 // Feed it captions from Whisper (see .claude/skills/remotion-captions) or an SRT via parseSrt().
-export const AnimatedCaptions: React.FC<Props> = ({captions, activeColor = '#F5B841', bottom = 360}) => {
+export const AnimatedCaptions: React.FC<Props> = ({captions, activeColor = brand.colors.primary, bottom = 360}) => {
 	const frame = useCurrentFrame();
 	const {fps} = useVideoConfig();
 	const timeMs = (frame / fps) * 1000;
@@ -49,7 +50,7 @@ export const AnimatedCaptions: React.FC<Props> = ({captions, activeColor = '#F5B
 					textAlign: 'center',
 					padding: '18px 36px',
 					borderRadius: 24,
-					background: 'rgba(0,0,0,0.55)',
+					background: 'rgba(25,25,25,0.75)',
 					maxWidth: 940,
 					whiteSpace: 'pre-wrap',
 					WebkitTextStroke: '3px #000',
@@ -62,7 +63,11 @@ export const AnimatedCaptions: React.FC<Props> = ({captions, activeColor = '#F5B
 						<span
 							key={t.fromMs}
 							style={{
-								color: active ? activeColor : '#fff',
+								color: '#fff',
+								// active word sits on a brand-red pill (red text alone is too dark to read on black)
+								backgroundColor: active ? activeColor : 'transparent',
+								borderRadius: 14,
+								padding: '0 8px',
 								display: 'inline-block',
 								whiteSpace: 'pre', // keep the leading space of each token
 								translate: active ? '0px -6px' : '0px 0px', // lift, don't scale: scaling would cover the spaces

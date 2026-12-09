@@ -12,12 +12,12 @@ export const MotionBackground: React.FC = () => {
 		<AbsoluteFill style={{backgroundColor: colors.background, overflow: 'hidden'}}>
 			<AbsoluteFill
 				style={{
-					background: `radial-gradient(circle at ${50 + Math.sin(frame / 40) * 20}% ${35 + Math.cos(frame / 50) * 10}%, ${colors.primary}55 0%, transparent 55%), radial-gradient(circle at 80% 85%, ${colors.accent}33 0%, transparent 45%)`,
+					background: `radial-gradient(circle at ${50 + Math.sin(frame / 40) * 20}% ${35 + Math.cos(frame / 50) * 10}%, ${colors.primary}66 0%, transparent 55%), radial-gradient(circle at 80% 85%, ${colors.wordmark}33 0%, transparent 45%)`,
 				}}
 			/>
 			<AbsoluteFill
 				style={{
-					backgroundImage: `linear-gradient(${colors.primary}22 2px, transparent 2px), linear-gradient(90deg, ${colors.primary}22 2px, transparent 2px)`,
+					backgroundImage: `linear-gradient(${colors.wordmark}33 2px, transparent 2px), linear-gradient(90deg, ${colors.wordmark}33 2px, transparent 2px)`,
 					backgroundSize: '90px 90px',
 					backgroundPosition: `0px ${(frame * 3) % 90}px`,
 					transform: 'perspective(900px) rotateX(55deg) translateY(35%) scale(2)',
@@ -55,7 +55,7 @@ export const ProgressBar: React.FC = () => {
 				style={{
 					height: '100%',
 					width: `${interpolate(frame, [0, durationInFrames - 1], [0, 100])}%`,
-					background: `linear-gradient(90deg, ${brand.colors.primary}, ${brand.colors.accent})`,
+					background: `linear-gradient(90deg, ${brand.colors.primary}, ${brand.colors.primaryLight})`,
 				}}
 			/>
 		</div>

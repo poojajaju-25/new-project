@@ -14,15 +14,15 @@ export const TitleScene: React.FC = () => {
 		<AbsoluteFill>
 			<MotionBackground />
 			<AbsoluteFill style={{justifyContent: 'center', alignItems: 'center', gap: 40, paddingBottom: 300}}>
-				<KineticText text="ONEALPHA VENTURES" highlight="ONEALPHA" fontSize={150} stagger={6} />
-				<div style={{width: interpolate(line, [0, 1], [0, 520]), height: 8, borderRadius: 4, background: brand.colors.accent}} />
+				<KineticText text="ONEALPHA VENTURES" highlight="ONEALPHA" fontSize={112} stagger={6} />
+				<div style={{width: interpolate(line, [0, 1], [0, 520]), height: 8, borderRadius: 4, background: brand.colors.primary}} />
 				<div
 					style={{
 						fontFamily,
-						fontWeight: 400,
 						fontSize: 46,
 						letterSpacing: '0.3em',
 						color: brand.colors.muted,
+						fontWeight: 600,
 						opacity: interpolate(frame, [24, 40], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}),
 					}}
 				>

@@ -9,6 +9,22 @@ A [Remotion](https://www.remotion.dev) workspace for making vertical social vide
 | Output | H.264 MP4, CRF 18 (plays on iPhone / iPad / Safari) |
 | Remotion | 4.0.549 |
 
+## Brand
+
+Sampled from the official logo and onealphaventures.com:
+
+| Token | Hex | Use |
+|---|---|---|
+| primary | `#AD1F28` | logo red: highlights, caption pill, accents |
+| primaryLight | `#D23A43` | highlighted headline words, glows |
+| background | `#191919` | near-black base |
+| surface | `#323231` | charcoal panels |
+| wordmark | `#6D6D6D` | logo wordmark grey, grid lines |
+| text / offWhite / muted | `#FFFFFF` / `#FAFAFA` / `#E5E5E5` | text |
+
+Fonts: **Unbounded** (headings, as on the website) and **Inter** (captions, body). Both are bundled in `public/fonts/`.
+Add the transparent logo PNG/SVG to `public/brand/logos/`.
+
 ## Folder layout
 
 ```
@@ -20,7 +36,7 @@ public/                  ← everything a video uses (load with staticFile('foot
   audio/music/           music beds
   audio/sfx/             whooshes, hits, risers
   audio/voiceover/       VO recordings
-  fonts/                 bundled UI font (Inter)
+  fonts/                 bundled fonts (Unbounded headings, Inter body)
 exports/                 finished MP4 renders
 src/
   Root.tsx               composition registry (all 1080×1920 @ 30fps)

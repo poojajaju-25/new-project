@@ -1,6 +1,7 @@
 import React from 'react';
 import {interpolate, spring, useCurrentFrame, useVideoConfig, Easing} from 'remotion';
-import {fontFamily} from '../fonts';
+import {headingFont} from '../fonts';
+import {brand} from '../brand';
 
 type Props = {
 	readonly text: string;
@@ -18,7 +19,7 @@ export const KineticText: React.FC<Props> = ({
 	fontSize = 120,
 	color = '#fff',
 	highlight,
-	highlightColor = '#F5B841',
+	highlightColor = brand.colors.primaryLight,
 	delay = 0,
 	stagger = 4,
 }) => {
@@ -29,11 +30,11 @@ export const KineticText: React.FC<Props> = ({
 	return (
 		<div
 			style={{
-				fontFamily,
-				fontWeight: 900,
+				fontFamily: headingFont,
+				fontWeight: 800,
 				fontSize,
 				lineHeight: 1.05,
-				letterSpacing: '-0.03em',
+				letterSpacing: '-0.01em',
 				textAlign: 'center',
 				display: 'flex',
 				flexWrap: 'wrap',

@@ -21,7 +21,7 @@ export const ReadyScene: React.FC = () => {
 				paddingBottom: 300,
 			}}
 		>
-			<KineticText text="WORKSPACE READY" highlight="READY" fontSize={130} delay={4} stagger={6} />
+			<KineticText text="WORKSPACE READY" highlight="READY" fontSize={100} delay={4} stagger={6} />
 			<div style={{display: 'flex', flexDirection: 'column', gap: 28}}>
 				{specs.map((s, i) => {
 					const p = spring({frame: frame - 18 - i * 6, fps, config: {damping: 15}});
@@ -36,7 +36,7 @@ export const ReadyScene: React.FC = () => {
 								padding: '22px 60px',
 								borderRadius: 999,
 								border: `3px solid ${colors.primary}`,
-								background: `${colors.primary}22`,
+								background: `${colors.primary}33`,
 								textAlign: 'center',
 								opacity: p,
 								translate: `${interpolate(p, [0, 1], [i % 2 ? 400 : -400, 0])}px 0px`,
