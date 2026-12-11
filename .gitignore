@@ -17,3 +17,4 @@ public/projects/*/base.mp4
 # Skill packages: only our own add-on is kept in git
 skills-packages/*
 !skills-packages/onealpha-effects.skill
+!exports/onealpha-skills-showcase.mp4
