@@ -37,10 +37,11 @@
    "end": 7.6
   },
   {
-   "fx": "profile-wall",
-   "label": "site visits",
+   "fx": "oa-couch-wall",
    "start": 7.6,
-   "end": 9.5
+   "end": 9.5,
+   "count": 1200,
+   "label": "site visits this month"
   },
   {
    "fx": "oa-checklist",

@@ -357,13 +357,13 @@ def fx_doodle_boil(c, e):
 
 
 # ---------- close-up safe versions (OneAlpha style) ----------
-def make_room(c, k, target=0.34, face_y=0.30):
+def make_room(c, k, target=0.34, face_y=0.30, fade_bottom=0):
     """Pull a tight close-up back so the face is `target` of the frame width, centred at `face_y`
     of the height. The space around it is filled with a soft, dark, blurred copy of the shot.
     k (0..1) animates it. Does nothing if the face is already small enough."""
     W, H = c.W, c.H
     s_t = min(1.0, target * W / max(c.fw, 1.0))
-    if s_t > 0.97 or k <= 0: return
+    if s_t > 0.97 or k <= 0: return (0, 0, W, H)
     s = 1 + (s_t - 1) * k
     tx = (W / 2 - s * c.fx) * k + 0 * (1 - k); ty = (face_y * H - s * c.fy) * k
     M = np.float32([[s, 0, tx], [0, s, ty]])
@@ -372,6 +372,9 @@ def make_room(c, k, target=0.34, face_y=0.30):
     r = int(56 * (W / 1080) * k)
     card = Image.new('L', (W, H), 0); ImageDraw.Draw(card).rounded_rectangle([x0, y0, x1 - 1, y1 - 1], r, fill=255)
     rect = cv2.GaussianBlur(np.asarray(card, np.float32) / 255, (0, 0), 1.2)
+    if fade_bottom:
+        yy = np.arange(H, dtype=np.float32)[:, None]
+        rect = rect * np.clip((y1 - yy) / fade_bottom, 0, 1) ** 1.5
     small = cv2.resize(c.img, (W // 10, H // 10), interpolation=cv2.INTER_AREA)
     fill = cv2.resize(cv2.GaussianBlur(small, (0, 0), 4), (W, H), interpolation=cv2.INTER_LINEAR)
     fill = fill * 0.40 + np.float32(GLASS)[None, None] / 255 * 0.35
@@ -380,6 +383,7 @@ def make_room(c, k, target=0.34, face_y=0.30):
     c.img = fill * (1 - rect[..., None]) + shot * rect[..., None]
     c.m = cv2.warpAffine(c.m, M, (W, H)) * rect
     c.fx, c.fy, c.fw = s * c.fx + tx, s * c.fy + ty, s * c.fw
+    return (x0, y0, x1, y1)
 
 
 def room_k(c, e, t_in=0.35, t_out=0.25):
@@ -479,6 +483,44 @@ def fx_oa_cover(c, e):
     bc = cached(e, 'b', barcode)
     comp(c, bc, W - 70 * u - bc.width, H - 420 * u - bc.height, al * k)
 
+
+@effect('oa-couch-wall', 'OneAlpha couch wall: your reels fill the wall behind you, a counter ticks up below')
+def fx_oa_couch_wall(c, e):
+    W, H = c.W, c.H; u = W / 1080; al = fade(c, e)
+    box = make_room(c, room_k(c, e), float(e.o.get('room', 0.40)), 0.40, fade_bottom=320 * u)
+    ch_est = 230 * u; cy_counter = min(box[3] - ch_est * 0.5, H - 420 * u - ch_est)
+    cols, rows = 3, 4; gap = 22 * u; tw = (W - 2 * 50 * u - (cols - 1) * gap) / cols; th = tw * 16 / 9
+    top = 230 * u
+    cards = e.cards or []
+    for i in range(cols * rows):
+        t0 = 0.12 + 0.05 * i
+        if c.lt < t0 or not cards: break
+        im = cached(e, ('t', i), lambda i=i: fx.card(fx.vary(cards[i % len(cards)], i), int(tw)))
+        r, q = divmod(i, cols)
+        cx = 50 * u + q * (tw + gap) + tw / 2; cy = top + r * (th + gap) + th / 2
+        if cy - th / 2 > cy_counter: continue
+        k = ease_back((c.lt - t0) / 0.3)
+        place(c, im, cx, cy, 0.6 + 0.4 * k, 0, al * clamp((c.lt - t0) / 0.08), behind=True)
+    # counter card: frosted, fully in front, above the bottom safe zone
+    t1 = 0.35
+    if c.lt > t1:
+        k = ease_out((c.lt - t1) / 0.3)
+        target = float(str(e.o.get('count', 1200)).replace(',', ''))
+        val = target * ease_out((c.lt - t1) / max(0.4, e.d - t1 - 0.4))
+        num = text_img(f"{int(val):,}", 120 * u, 'montb', (255, 255, 255))
+        lab = text_img(e.o.get('label', 'site visits this month'), 38 * u, 'uib', (200, 200, 204))
+        cw, ch = W - 140 * u, num.height + lab.height + 40 * u
+        y = cy_counter + (ch_est - ch) / 2 + (1 - k) * 40 * u
+        small = cv2.resize(c.img, (W // 6, H // 6), interpolation=cv2.INTER_AREA)
+        blurred = cv2.resize(cv2.GaussianBlur(small, (0, 0), 3), (W, H), interpolation=cv2.INTER_LINEAR)
+        pill = frosted_pill(c, blurred, 70 * u, y, cw, ch, r=40 * u)
+        if pill is not None:
+            d = ImageDraw.Draw(pill); d.rounded_rectangle([0, 0, 14 * u, ch], 7 * u, fill=CRIMSON + (255,))
+            pill.alpha_composite(num, (int(40 * u), int(10 * u)))
+            pill.alpha_composite(lab, (int(54 * u), int(num.height - 6 * u)))
+            comp(c, shadowed(pill, 16, 8, 130), 70 * u - 32, y - 32, al * k)
+
+fx.CARD_FX = tuple(fx.CARD_FX) + ('oa-couch-wall',)
 
 if __name__ == '__main__':
     fx.main()
