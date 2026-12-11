@@ -9,3 +9,7 @@ exports/*
 !exports/.gitkeep
 !exports/test-video.mp4
 !exports/effects-showcase.mp4
+
+# Big intermediate plates
+public/projects/*/base.mp4
+!exports/onealpha-17-effects-demo.mp4

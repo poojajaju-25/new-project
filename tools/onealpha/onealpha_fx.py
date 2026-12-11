@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+"""OneAlpha effects: the effects skill's fx.py, rebranded, plus extra effects.
+
+Run it with the effects skill's own Python (it has mediapipe and opencv):
+    $FX/.venv/bin/python tools/onealpha/onealpha_fx.py --plan plan.json in.mp4 out.mp4
+    $FX/.venv/bin/python tools/onealpha/onealpha_fx.py --list
+
+It loads fx.py from the installed effects skill (or $FX_PY), swaps the
+skill's demo branding for OneAlpha's (crimson accent, @onealphaventures),
+then registers these extra effects:
+
+  paper-cut      you become a paper cut-out sticker on a craft-paper wall
+  vertigo        dolly zoom: the room rushes in while you stay the same size
+  frame-break    the shot becomes a framed window and you break out of it
+  green-screen   keys out the background (green or not) with a wipe to a new place
+  chroma-bg      the same key, no wipe (to keep the new place after green-screen)
+  glass-type     a giant frosted-glass word behind you
+  zoom-through   punch through to a b-roll shot and out again
+  pull-back      the camera pulls back to reveal you on the big screen
+  doodle-boil    marker doodles around you that wobble like hand-drawn animation
+  oa-label       a small "01/17  NAME" pill (for demo reels)
+  oa-logo        the OneAlpha logo in the top-right safe zone
+"""
+import glob, math, os, random, sys, types
+
+import numpy as np
+import cv2
+from PIL import Image, ImageDraw, ImageFilter
+
+CRIMSON = (181, 25, 29)
+SLATE = (102, 102, 102)
+GLASS = (20, 23, 26)
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+
+
+def _find_fx():
+    if os.environ.get('FX_PY'): return os.environ['FX_PY']
+    pats = [os.path.expanduser('~/.claude/plugins/**/effects/skills/effects/scripts/fx.py'),
+            os.path.expanduser('~/.claude/skills/effects/scripts/fx.py')]
+    for p in pats:
+        hits = glob.glob(p, recursive=True)
+        if hits: return hits[0]
+    sys.exit('Could not find the effects skill (fx.py). Set FX_PY=/path/to/fx.py')
+
+
+FX_PATH = _find_fx()
+_src = open(FX_PATH, encoding='utf-8').read()
+for a, b in [('@vibha.in.progress', '@onealphaventures'), ('vibha.in.progress', 'onealphaventures'),
+             ('(217, 119, 87', '(181, 25, 29'), ("'Edited by |Claude'", "'Edited by |OneAlpha'"),
+             ("pre, hi = 'Edited by ', 'Claude'", "pre, hi = 'Edited by ', 'OneAlpha'")]:
+    _src = _src.replace(a, b)
+_src = _src.replace("if __name__ == '__main__':\n    main()", '')
+fx = types.ModuleType('fx'); fx.__file__ = FX_PATH
+exec(compile(_src, FX_PATH, 'exec'), fx.__dict__)
+sys.modules['fx'] = fx
+
+effect, clamp, ease_out, ease_back, ease_inout = fx.effect, fx.clamp, fx.ease_out, fx.ease_back, fx.ease_inout
+comp, place, camera, text_img, rrect, shadowed, to_np, cached, font = fx.comp, fx.place, fx.camera, fx.text_img, fx.rrect, fx.shadowed, fx.to_np, fx.cached, fx.font
+
+
+def fade(c, e, t=0.2): return clamp((e.d - c.lt) / t)
+
+
+def load_bg(e, c, key='bg', default=None, focus_x=0.5):
+    """An image (or a frame of a video) from option `key`, cropped to fill the frame."""
+    def mk():
+        p = e.o.get(key, default)
+        if p and p.lower().endswith(('.mp4', '.mov', '.webm')):
+            cap = cv2.VideoCapture(p); cap.set(cv2.CAP_PROP_POS_MSEC, float(e.o.get('bg_at', 1.0)) * 1000)
+            ok, fr = cap.read(); cap.release(); im = cv2.cvtColor(fr, cv2.COLOR_BGR2RGB) if ok else None
+        elif p and os.path.exists(p):
+            im = np.asarray(Image.open(p).convert('RGB'))
+        else:
+            im = None
+        if im is None:  # a brand gradient if no picture was given
+            yy = np.linspace(0, 1, c.H, dtype=np.float32)[:, None, None]
+            return np.ones((c.H, c.W, 3), np.float32) * (np.float32([25, 25, 25]) / 255 * (1 - yy) + np.float32(CRIMSON) / 255 * 0.55 * yy)
+        h, w = im.shape[:2]; s = max(c.W / w, c.H / h)
+        im = cv2.resize(im, (int(w * s + 1), int(h * s + 1)), interpolation=cv2.INTER_AREA)
+        fxp = float(e.o.get('focus_x', focus_x))
+        x0 = int(clamp(im.shape[1] * fxp - c.W / 2, 0, im.shape[1] - c.W)); y0 = (im.shape[0] - c.H) // 2
+        return im[y0:y0 + c.H, x0:x0 + c.W].astype(np.float32) / 255
+    return cached(e, 'bg_' + key, mk)
+
+
+def zoom_img(img, z, cx, cy):
+    """Scale an image by z about (cx, cy), keeping the frame size (z < 1 reflects the edges)."""
+    H, W = img.shape[:2]
+    M = np.float32([[z, 0, cx - z * cx], [0, z, cy - z * cy]])
+    return cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+
+
+def radial_blur(img, cx, cy, amt, n=6):
+    if amt <= 0.002: return img
+    acc = img.copy()
+    for k in range(1, n): acc += zoom_img(img, 1 + amt * k / n, cx, cy)
+    return acc / n
+
+
+def person_rgba(c, grow=0):
+    m = c.m
+    if grow: m = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * grow + 1, 2 * grow + 1)))
+    return m
+
+
+def key_alpha(c):
+    """Foreground alpha: the person mask, widened by a chroma key when the wall is green."""
+    img = c.img; r, g, b = img[..., 0], img[..., 1], img[..., 2]
+    greenness = np.clip((g - np.maximum(r, b)) * 4.0, 0, 1)
+    fg_key = 1 - cv2.GaussianBlur(greenness, (0, 0), 1.5)
+    if float(greenness.mean()) > 0.15:  # a real green screen: trust the key, keep the mask for the edges
+        a = np.clip(fg_key * 1.15 - 0.1, 0, 1)
+        # despill: pull green down to the other channels where it dominates
+        lim = np.maximum(r, b); img[..., 1] = np.where(g > lim, lim + (g - lim) * 0.25, g)
+    else:
+        a = c.m
+    return a
+
+
+# ---------- labels and logo ----------
+@effect('oa-label', 'a small "01/17  NAME" pill at the top of the frame')
+def fx_oa_label(c, e):
+    u = c.W / 1080; al = fade(c, e, 0.15) * clamp(c.lt / 0.12)
+    num, name = (e.o.get('text', '01/17|EFFECT').split('|') + [''])[:2]
+    a = text_img(num, 40 * u, 'montb', CRIMSON); b = text_img(name.upper(), 40 * u, 'montb', (255, 255, 255))
+    pw, ph = int(a.width + b.width + 10 * u), int(max(a.height, b.height) + 6 * u)
+    pill = rrect(pw, ph, ph / 2, GLASS + (215,), outline=(255, 255, 255, 40), width=max(2, int(2 * u)))
+    pill.alpha_composite(a, (int(8 * u), (ph - a.height) // 2)); pill.alpha_composite(b, (int(a.width + 2 * u), (ph - b.height) // 2))
+    x = 70 * u + (1 - ease_out(c.lt / 0.3)) * -40 * u
+    comp(c, shadowed(pill, 12, 6, 110), x - 24, 232 * u - 24, al)
+
+
+@effect('oa-logo', 'the OneAlpha logo in the top-right safe zone')
+def fx_oa_logo(c, e):
+    u = c.W / 1080
+    def mk():
+        p = e.o.get('logo', os.path.join(REPO, 'public', 'brand', 'onealpha-logo.png'))
+        im = Image.open(p).convert('RGBA'); h = int(56 * u)
+        return im.resize((int(im.width * h / im.height), h), Image.LANCZOS)
+    lg = cached(e, 'logo', mk)
+    comp(c, lg, c.W - 70 * u - lg.width, 232 * u + 4 * u, 0.92 * clamp(c.lt / 0.3))
+
+
+# ---------- the extra effects ----------
+def torn_strip(w, h, color, seed=3, jag=0.06):
+    rnd = random.Random(seed); im = Image.new('RGBA', (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    top = [(x, h * jag + rnd.uniform(-1, 1) * h * jag) for x in range(0, w + 18, 18)]
+    bot = [(x, h * (1 - jag) + rnd.uniform(-1, 1) * h * jag) for x in range(w + 18, -18, -18)]
+    d.polygon(top + bot, fill=color + (255,))
+    return im
+
+
+@effect('paper-cut', 'you become a paper cut-out sticker on a craft-paper wall')
+def fx_paper_cut(c, e):
+    W, H = c.W, c.H; u = W / 1080; k = ease_out(c.lt / 0.25) * fade(c, e)
+    def paper():
+        rng = np.random.default_rng(7)
+        n = cv2.GaussianBlur(rng.normal(0, 1, (H // 4, W // 4)).astype(np.float32), (0, 0), 1.2)
+        n = cv2.resize(n, (W, H)) * 0.025
+        base = np.ones((H, W, 3), np.float32) * (np.float32(fx.CREAM) / 255)
+        return np.clip(base + n[..., None], 0, 1)
+    bg = cached(e, 'paper', paper).copy()
+    words = e.o.get('text', 'BUILT|TO SCALE').split('|')
+    strip_y = [0.16, 0.30]
+    for i, wd in enumerate(words[:2]):
+        col = CRIMSON if i == 0 else fx.INK
+        def mk(i=i, wd=wd, col=col):
+            t = fx.fit_text(wd, W * 0.82, 'anton', 330 * u, fill=(255, 255, 255))
+            s = torn_strip(int(W * 1.1), int(t.height * 0.92), col, seed=11 + i)
+            s.alpha_composite(t, ((s.width - t.width) // 2, (s.height - t.height) // 2))
+            return shadowed(s, 10, 6, 90)
+        strip = cached(e, f'strip{i}', mk)
+        kk = ease_back((c.lt - 0.08 * i) / 0.3)
+        tmp = fx.Ctx(); tmp.W, tmp.H, tmp.img, tmp.m = W, H, bg, np.zeros((H, W), np.float32)
+        place(tmp, strip, W / 2 + (1 - kk) * W * (1 if i else -1), H * strip_y[i], 1, (-3, 2.5)[i], 1)
+        bg = tmp.img
+    # the person: stop-motion wobble (12 fps), white sticker border and a drop shadow
+    step = math.floor(c.lt * 12); rnd = random.Random(step)
+    ang = rnd.uniform(-1.6, 1.6) * k; dx, dy = rnd.uniform(-4, 4) * u * k, rnd.uniform(-4, 4) * u * k
+    M = cv2.getRotationMatrix2D((c.fx, c.fy + c.fw * 2), ang, 1.0); M[0, 2] += dx; M[1, 2] += dy
+    img = cv2.warpAffine(c.img, M, (W, H), borderMode=cv2.BORDER_REFLECT)
+    m = cv2.warpAffine(c.m, M, (W, H))
+    m = np.clip((cv2.GaussianBlur(m, (0, 0), 1.5) - 0.5) * 3 + 0.5, 0, 1)
+    border = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(26 * u) | 1,) * 2))
+    border = np.clip(cv2.GaussianBlur(border, (0, 0), 1.2) * 1.4, 0, 1)
+    sh = cv2.GaussianBlur(np.roll(np.roll(border, int(14 * u), 0), int(10 * u), 1), (0, 0), 10 * u) * 0.45
+    q = np.round(img * 10) / 10  # slightly posterised, like printed paper
+    img = img * 0.6 + q * 0.4
+    out = bg * (1 - sh[..., None])
+    out = out * (1 - border[..., None]) + border[..., None]
+    out = out * (1 - m[..., None]) + img * m[..., None]
+    c.img = c.img * (1 - k) + out * k
+    c.m = m
+
+
+@effect('vertigo', 'dolly zoom: the room rushes in while you stay the same size')
+def fx_vertigo(c, e):
+    W, H = c.W, c.H; s = 4
+    small = cv2.resize(c.img, (W // s, H // s), interpolation=cv2.INTER_AREA)
+    ms = cv2.resize(c.m, (W // s, H // s)); hole = (cv2.dilate((ms > 0.25).astype(np.uint8), np.ones((9, 9), np.uint8)) * 255)
+    fill = cv2.inpaint((small * 255).astype(np.uint8), hole, 6, cv2.INPAINT_TELEA).astype(np.float32) / 255
+    fill = cv2.GaussianBlur(fill, (0, 0), 2)
+    bg = cv2.resize(fill, (W, H), interpolation=cv2.INTER_CUBIC)
+    sharp = c.img * (1 - cv2.resize(hole, (W, H))[..., None].astype(np.float32) / 255)
+    hm = cv2.resize(hole, (W, H)).astype(np.float32)[..., None] / 255
+    bg = sharp + bg * hm
+    p = ease_inout(c.lt / max(0.3, e.d - 0.15)); zmax = float(e.o.get('zoom', 1.55))
+    z = 1 + (zmax - 1) * p
+    back = zoom_img(bg, z, c.fx, c.fy + c.fw * 0.6)
+    back = radial_blur(back, c.fx, c.fy, 0.025 * math.sin(math.pi * p))
+    a = np.clip((cv2.GaussianBlur(c.m, (0, 0), 1.2) - 0.5) * 2.2 + 0.5, 0, 1)[..., None]
+    c.img = back * (1 - a) + c.img * a
+    fx.vignette(c, 0.35 * math.sin(math.pi * clamp(c.lt / e.d)))
+
+
+@effect('frame-break', 'the shot becomes a framed window and you break out of it')
+def fx_frame_break(c, e):
+    W, H = c.W, c.H; u = W / 1080; k = ease_back(c.lt / 0.35); al = clamp(c.lt / 0.15) * fade(c, e)
+    def mkbg():
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        g = np.exp(-(((xx - W * 0.5) / (W * 0.7)) ** 2 + ((yy - H * 0.55) / (H * 0.45)) ** 2))[..., None]
+        bg = np.float32([25, 25, 25]) / 255 * (1 - g * 0.6) + np.float32(CRIMSON) / 255 * g * 0.6
+        lay = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+        for j, wd in enumerate(e.o.get('text', 'BREAK|THE|FRAME').split('|')):
+            f = font('anton', 300 * u); d.text((W / 2, H * (0.12 + 0.2 * j)), wd, font=f, anchor='mt', fill=(255, 255, 255, 0), stroke_width=int(3 * u), stroke_fill=(255, 255, 255, 70))
+        L = to_np(lay); return bg * (1 - L[..., 3:4]) + L[..., :3] * L[..., 3:4]
+    bg = cached(e, 'bg', mkbg)
+    x0, x1 = W * 0.1, W * 0.9
+    y0 = clamp(c.fy + c.fw * 0.75, H * 0.25, H * 0.6); y1 = min(H * 0.86, y0 + (x1 - x0) * 1.15)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2; hw, hh = (x1 - x0) / 2 * k, (y1 - y0) / 2 * k
+    win = np.zeros((H, W), np.float32)
+    if hw > 2 and hh > 2:
+        cv2.rectangle(win, (int(cx - hw), int(cy - hh)), (int(cx + hw), int(cy + hh)), 1.0, -1)
+    bw = int(16 * u)
+    border = np.zeros((H, W), np.float32)
+    if hw > 2 and hh > 2:
+        cv2.rectangle(border, (int(cx - hw), int(cy - hh)), (int(cx + hw), int(cy + hh)), 1.0, bw)
+    sh = cv2.GaussianBlur(np.roll(win + border, int(20 * u), 0), (0, 0), 24 * u) * 0.6
+    out = bg * (1 - sh[..., None])
+    out = out * (1 - win[..., None]) + c.img * win[..., None]
+    out = out * (1 - border[..., None]) + border[..., None]
+    a = np.clip((cv2.GaussianBlur(c.m, (0, 0), 1.2) - 0.5) * 2.4 + 0.5, 0, 1)
+    a = a * (1 - win)  # outside the window: the part of you that breaks out
+    out = out * (1 - a[..., None]) + c.img * a[..., None]
+    c.img = c.img * (1 - al) + out * al
+
+
+@effect('chroma-bg', 'key out the background and put you somewhere else')
+def fx_chroma_bg(c, e):
+    bg = load_bg(e, c, 'bg')
+    a = key_alpha(c)[..., None]
+    c.img = bg * (1 - a) + c.img * a; c.m = a[..., 0]
+
+
+@effect('green-screen', 'keys out the background with a diagonal wipe to a new place')
+def fx_green_screen(c, e):
+    W, H = c.W, c.H; u = W / 1080
+    bg = load_bg(e, c, 'bg')
+    bgz = zoom_img(bg, 1.12 - 0.08 * ease_out(c.lt / e.d), W / 2, H / 2)
+    a = key_alpha(c)
+    p = ease_inout((c.lt - 0.25) / 0.6)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    edge = (xx / W * 0.5 + (1 - yy / H) * 0.5)  # bottom-left to top-right
+    reveal = np.clip((p * 1.3 - edge) / 0.04, 0, 1)
+    keyed = bgz * (1 - a[..., None]) + c.img * a[..., None]
+    out = c.img * (1 - reveal[..., None]) + keyed * reveal[..., None]
+    line = np.exp(-((p * 1.3 - edge - 0.02) / 0.008) ** 2) * (p > 0) * (p < 1)
+    out = out * (1 - line[..., None] * 0.9) + np.float32(CRIMSON)[None, None] / 255 * line[..., None] * 0.9
+    c.img = out; c.m = a
+
+
+@effect('glass-type', 'a giant frosted-glass word behind you')
+def fx_glass_type(c, e):
+    W, H = c.W, c.H; u = W / 1080; al = fade(c, e)
+    word = e.o.get('text', 'SCALE')
+    def mk():
+        t = fx.fit_text(word, W * 0.94, 'anton', 520 * u, fill=(255, 255, 255))
+        return to_np(t)[..., 3]
+    tm = cached(e, 'tm', mk); th, tw = tm.shape
+    k = ease_out(c.lt / 0.45)
+    cy = clamp(c.fy - c.fw * 0.1, H * 0.2, H * 0.4) + (1 - k) * 60 * u
+    x0, y0 = int((W - tw) / 2), int(cy - th / 2)
+    full = np.zeros((H, W), np.float32)
+    ys, xs = max(0, y0), max(0, x0); ye, xe = min(H, y0 + th), min(W, x0 + tw)
+    full[ys:ye, xs:xe] = tm[ys - y0:ye - y0, xs - x0:xe - x0]
+    blur = cv2.GaussianBlur(c.img, (0, 0), 22 * u)
+    off = int(18 * u * (1 - 0.3 * math.sin(c.lt * 3)))
+    refr = np.roll(np.roll(blur, off, 1), -off // 2, 0)
+    glassc = np.clip(refr * 0.55 + 0.38 + np.float32(CRIMSON)[None, None] / 255 * 0.10, 0, 1)
+    inner = cv2.erode(full, np.ones((int(7 * u) | 1,) * 2, np.uint8)); rim = np.clip(full - inner, 0, 1)
+    hi = np.clip(full - np.roll(np.roll(inner, int(6 * u), 0), int(6 * u), 1), 0, 1)
+    sh = cv2.GaussianBlur(np.roll(full, int(16 * u), 0), (0, 0), 18 * u) * 0.4
+    a = (1 - c.m) * al * k
+    out = c.img * (1 - (sh * a)[..., None])
+    fa = (full * a)[..., None]
+    out = out * (1 - fa) + glassc * fa
+    out = out + (rim * 0.35 + hi * 0.55)[..., None] * a[..., None]
+    c.img = np.clip(out, 0, 1)
+
+
+@effect('zoom-through', 'punch through to a b-roll shot and back out')
+def fx_zoom_through(c, e):
+    W, H = c.W, c.H; p = c.lt / e.d
+    bg = load_bg(e, c, 'bg')
+    if p < 0.32:
+        q = ease_inout(p / 0.32) ** 1.6; z = 1 + 1.0 * q
+        img = zoom_img(c.img, z, c.fx, c.fy); c.img = radial_blur(img, c.fx, c.fy, 0.12 * q, 7)
+        c.img = c.img + (q ** 6) * 0.6
+    elif p < 0.8:
+        q = ease_out((p - 0.32) / 0.3); z = 2.0 - 1.0 * q
+        img = zoom_img(bg, z * (1 + 0.05 * (p - 0.32)), W / 2, H * 0.45)
+        c.img = radial_blur(img, W / 2, H * 0.45, 0.12 * (1 - q), 7) + max(0, 1 - q * 4) * 0.6
+        c.m = np.zeros_like(c.m)
+    else:
+        q = ease_out((p - 0.8) / 0.2); z = 1.6 - 0.6 * q
+        img = zoom_img(c.img, z, c.fx, c.fy); c.img = radial_blur(img, c.fx, c.fy, 0.08 * (1 - q), 6)
+    c.img = np.clip(c.img, 0, 1)
+
+
+@effect('pull-back', 'the camera pulls back to reveal you on the big screen')
+def fx_pull_back(c, e):
+    W, H = c.W, c.H; u = W / 1080; p = c.lt
+    if p < 0.5:
+        q = ease_out(p / 0.5); fx.face_cam(c, 1.8 - 0.8 * q); return
+    q = ease_inout((p - 0.5) / 0.8); s = 1 - 0.56 * q
+    bg = load_bg(e, c, 'bg', focus_x=float(e.o.get('focus_x', 0.33)))
+    cx, cy = W / 2, H * 0.5 - (H * 0.5 - H * float(e.o.get('screen_y', 0.27))) * q
+    iw, ih = int(W * s), int(H * s)
+    inset = cv2.resize(c.img, (iw, ih), interpolation=cv2.INTER_AREA)
+    out = bg.copy() * (0.55 + 0.45 * (1 - q)) if q < 1 else bg * 0.55
+    gl = np.zeros((H, W), np.float32); x0, y0 = int(cx - iw / 2), int(cy - ih / 2)
+    cv2.rectangle(gl, (x0, y0), (x0 + iw, y0 + ih), 1.0, -1)
+    glow = cv2.GaussianBlur(gl, (0, 0), 60 * u)[..., None]
+    out = out + glow * (np.float32([255, 220, 200]) / 255) * 0.35 * q
+    xs, ys = max(0, x0), max(0, y0); xe, ye = min(W, x0 + iw), min(H, y0 + ih)
+    out[ys:ye, xs:xe] = inset[ys - y0:ye - y0, xs - x0:xe - x0]
+    if q > 0.01:
+        cv2.rectangle(out, (x0, y0), (x0 + iw, y0 + ih), (0.08, 0.08, 0.09), max(2, int(10 * u * q)))
+    mm = np.zeros_like(c.m); mm[ys:ye, xs:xe] = cv2.resize(c.m, (iw, ih))[ys - y0:ye - y0, xs - x0:xe - x0]
+    c.img = np.clip(out, 0, 1); c.m = mm
+    c.fx, c.fy, c.fw = x0 + c.fx * s, y0 + c.fy * s, c.fw * s
+    if q > 0.6:
+        lab = text_img(e.o.get('text', 'LIVE ON STAGE'), 44 * u, 'montb', (255, 255, 255))
+        pill = rrect(lab.width + 30 * u, lab.height + 6 * u, (lab.height + 6 * u) / 2, CRIMSON + (240,))
+        pill.alpha_composite(lab, (int(15 * u), int(3 * u)))
+        place(c, shadowed(pill, 10, 5, 120), cx, y0 + ih + 70 * u, 0.6 + 0.4 * ease_back((q - 0.6) / 0.4), 0, clamp((q - 0.6) / 0.1))
+
+
+@effect('doodle-boil', 'marker doodles around you that wobble like hand-drawn animation')
+def fx_doodle_boil(c, e):
+    step = math.floor(c.lt * 8); rnd = random.Random(step * 13 + 5)
+    ox, oy, ow = c.fx, c.fy, c.fw
+    c.fx += rnd.uniform(-1, 1) * ow * 0.035; c.fy += rnd.uniform(-1, 1) * ow * 0.035; c.fw *= 1 + rnd.uniform(-0.03, 0.03)
+    fx.EFFECTS['scribble'][0](c, e)
+    c.fx, c.fy, c.fw = ox, oy, ow
+
+
+if __name__ == '__main__':
+    fx.main()
