@@ -13,3 +13,7 @@ exports/*
 # Big intermediate plates
 public/projects/*/base.mp4
 !exports/onealpha-17-effects-demo.mp4
+
+# Skill packages: only our own add-on is kept in git
+skills-packages/*
+!skills-packages/onealpha-effects.skill

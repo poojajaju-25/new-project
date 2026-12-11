@@ -135,7 +135,8 @@ def fx_oa_label(c, e):
 def fx_oa_logo(c, e):
     u = c.W / 1080
     def mk():
-        p = e.o.get('logo', os.path.join(REPO, 'public', 'brand', 'onealpha-logo.png'))
+        here = os.path.join(os.path.dirname(HERE), 'brand', 'onealpha-logo.png')  # inside the skill
+        p = e.o.get('logo', here if os.path.exists(here) else os.path.join(REPO, 'public', 'brand', 'onealpha-logo.png'))
         im = Image.open(p).convert('RGBA'); h = int(56 * u)
         return im.resize((int(im.width * h / im.height), h), Image.LANCZOS)
     lg = cached(e, 'logo', mk)
@@ -474,11 +475,15 @@ def fx_oa_cover(c, e):
                                                   fill=(255, 255, 255) if big else (255, 255, 255), shadow=8))
         kj = ease_out((c.lt - 0.2 - 0.1 * j) / 0.3)
         comp(c, im, 60 * u - (1 - kj) * 60 * u, y, al * kj); y += im.height * 0.82
-    def barcode():
-        rnd = random.Random(1); bw, bh = int(W * 0.16), int(W * 0.09)
-        im = Image.new('RGBA', (bw, bh), (255, 255, 255, 255)); d = ImageDraw.Draw(im); x = 8
-        while x < bw - 8:
-            w = rnd.choice((2, 2, 3, 5)); d.rectangle([x, 6, x + w - 1, bh - 18], fill=(0, 0, 0, 255)); x += w + rnd.choice((2, 3, 4))
+    def barcode():  # an issue-number barcode: bar widths come from the digits
+        digits = str(e.o.get('barcode', '8901234567012')); bw, bh = int(W * 0.17), int(W * 0.095)
+        im = Image.new('RGBA', (bw, bh), (255, 255, 255, 255)); d = ImageDraw.Draw(im)
+        bars = [1 + int(ch) % 4 for ch in digits * 4]; x, unit = 10, max(1, (bw - 20) // (sum(bars) * 2))
+        for j, b in enumerate(bars):
+            if j % 2 == 0: d.rectangle([x, 6, x + b * unit - 1, bh - 22], fill=(0, 0, 0, 255))
+            x += b * unit + unit
+            if x > bw - 10: break
+        d.text((bw / 2, bh - 4), digits, font=font('mono', bh * 0.16), fill=(0, 0, 0, 255), anchor='mb')
         return im
     bc = cached(e, 'b', barcode)
     comp(c, bc, W - 70 * u - bc.width, H - 420 * u - bc.height, al * k)
