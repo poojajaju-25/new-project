@@ -128,7 +128,7 @@ def fx_oa_label(c, e):
     pill = rrect(pw, ph, ph / 2, GLASS + (215,), outline=(255, 255, 255, 40), width=max(2, int(2 * u)))
     pill.alpha_composite(a, (int(8 * u), (ph - a.height) // 2)); pill.alpha_composite(b, (int(a.width + 2 * u), (ph - b.height) // 2))
     x = 70 * u + (1 - ease_out(c.lt / 0.3)) * -40 * u
-    comp(c, shadowed(pill, 12, 6, 110), x - 24, 232 * u - 24, al)
+    comp(c, shadowed(pill, 12, 6, 110), x - 24, c.H - 330 * u - 24, al)  # bottom: keeps the top free for titles
 
 
 @effect('oa-logo', 'the OneAlpha logo in the top-right safe zone')
@@ -354,6 +354,130 @@ def fx_doodle_boil(c, e):
     c.fx += rnd.uniform(-1, 1) * ow * 0.035; c.fy += rnd.uniform(-1, 1) * ow * 0.035; c.fw *= 1 + rnd.uniform(-0.03, 0.03)
     fx.EFFECTS['scribble'][0](c, e)
     c.fx, c.fy, c.fw = ox, oy, ow
+
+
+# ---------- close-up safe versions (OneAlpha style) ----------
+def make_room(c, k, target=0.34, face_y=0.30):
+    """Pull a tight close-up back so the face is `target` of the frame width, centred at `face_y`
+    of the height. The space around it is filled with a soft, dark, blurred copy of the shot.
+    k (0..1) animates it. Does nothing if the face is already small enough."""
+    W, H = c.W, c.H
+    s_t = min(1.0, target * W / max(c.fw, 1.0))
+    if s_t > 0.97 or k <= 0: return
+    s = 1 + (s_t - 1) * k
+    tx = (W / 2 - s * c.fx) * k + 0 * (1 - k); ty = (face_y * H - s * c.fy) * k
+    M = np.float32([[s, 0, tx], [0, s, ty]])
+    shot = cv2.warpAffine(c.img, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+    x0, y0 = max(0, int(tx)), max(0, int(ty)); x1, y1 = min(W, int(tx + s * W)), min(H, int(ty + s * H))
+    r = int(56 * (W / 1080) * k)
+    card = Image.new('L', (W, H), 0); ImageDraw.Draw(card).rounded_rectangle([x0, y0, x1 - 1, y1 - 1], r, fill=255)
+    rect = cv2.GaussianBlur(np.asarray(card, np.float32) / 255, (0, 0), 1.2)
+    small = cv2.resize(c.img, (W // 10, H // 10), interpolation=cv2.INTER_AREA)
+    fill = cv2.resize(cv2.GaussianBlur(small, (0, 0), 4), (W, H), interpolation=cv2.INTER_LINEAR)
+    fill = fill * 0.40 + np.float32(GLASS)[None, None] / 255 * 0.35
+    sh = cv2.GaussianBlur(np.roll(rect, int(24 * W / 1080), 0), (0, 0), 30 * W / 1080) * 0.55 * k
+    fill = fill * (1 - sh[..., None])
+    c.img = fill * (1 - rect[..., None]) + shot * rect[..., None]
+    c.m = cv2.warpAffine(c.m, M, (W, H)) * rect
+    c.fx, c.fy, c.fw = s * c.fx + tx, s * c.fy + ty, s * c.fw
+
+
+def room_k(c, e, t_in=0.35, t_out=0.25):
+    return ease_inout(c.lt / t_in) * ease_inout((e.d - c.lt) / t_out)
+
+
+def frosted_pill(c, blurred, x, y, w, h, fill=GLASS, alpha=0.8, r=None):
+    """A dark frosted-glass pill: the blurred shot behind it, tinted rgba(20, 23, 26, 0.8)."""
+    W, H = c.W, c.H; x, y, w, h = int(x), int(y), int(w), int(h); r = h / 2 if r is None else r
+    x0, y0, x1, y1 = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
+    if x1 <= x0 or y1 <= y0: return None
+    back = np.zeros((h, w, 3), np.float32); back[y0 - y:y1 - y, x0 - x:x1 - x] = blurred[y0:y1, x0:x1]
+    body = back * (1 - alpha) + np.float32(fill)[None, None] / 255 * alpha
+    im = Image.fromarray((np.clip(body, 0, 1) * 255).astype(np.uint8)).convert('RGBA')
+    m = Image.new('L', (w, h), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, w - 1, h - 1], int(r), fill=255); im.putalpha(m)
+    ImageDraw.Draw(im).rounded_rectangle([1, 1, w - 2, h - 2], int(r), outline=(255, 255, 255, 36), width=2)
+    return im
+
+
+@effect('oa-checklist', 'OneAlpha checklist: frosted pills pop in one by one, each ticks with a crimson check')
+def fx_oa_checklist(c, e):
+    W, H = c.W, c.H; u = W / 1080; al = fade(c, e)
+    make_room(c, room_k(c, e), float(e.o.get('room', 0.46)), 0.26)
+    items = [x.split('::')[0] for x in e.o.get('text', 'Grade-A sheds|Near Chennai port|Built-to-suit|Solar rooftops').split('|')]
+    title = e.o.get('title', '')
+    n = len(items); bottom = H - 400 * u
+    chin = c.fy + c.fw * 0.85
+    rows = n + (1 if title else 0); gap = 18 * u
+    rh = clamp((bottom - chin - 30 * u) / rows - gap, 70 * u, 112 * u)
+    y = bottom - rows * (rh + gap)
+    small = cv2.resize(c.img, (W // 6, H // 6), interpolation=cv2.INTER_AREA)
+    blurred = cv2.resize(cv2.GaussianBlur(small, (0, 0), 3), (W, H), interpolation=cv2.INTER_LINEAR)
+    fs = rh * 0.40; x0 = 70 * u
+    if title:
+        kt = ease_back(c.lt / 0.3)
+        t = text_img(title.upper(), fs * 0.9, 'montb', (255, 255, 255))
+        pw, ph = t.width + 40 * u, rh * 0.8
+        pill = rrect(pw, ph, ph / 2, CRIMSON + (255,)); pill.alpha_composite(t, (int(20 * u), int((ph - t.height) / 2)))
+        place(c, shadowed(pill, 12, 6, 110), x0 + pw / 2 - (1 - kt) * 40 * u, y + ph / 2, 0.85 + 0.15 * kt, 0, al * clamp(c.lt / 0.1))
+        y += rh + gap
+    span = max(0.6, e.d - 0.7)
+    for i, txt in enumerate(items):
+        t0 = 0.3 + span * i / n
+        if c.lt < t0: break
+        k = ease_back((c.lt - t0) / 0.3); kc = ease_out((c.lt - t0 - 0.2) / 0.3)
+        tim = text_img(txt, fs, 'uib', (255, 255, 255))
+        pw = int(rh * 1.05 + tim.width + 30 * u); ph = int(rh)
+        px = x0 - (1 - k) * 80 * u
+        pill = frosted_pill(c, blurred, px, y, pw, ph)
+        if pill is not None:
+            d = ImageDraw.Draw(pill); cr = ph * 0.32; cx_, cy_ = ph * 0.52, ph / 2
+            q = ease_back(kc) if kc > 0 else 0
+            if q > 0:
+                rr = cr * (0.5 + 0.5 * q)
+                d.ellipse([cx_ - rr, cy_ - rr, cx_ + rr, cy_ + rr], fill=CRIMSON + (255,))
+                pts = [(cx_ - rr * 0.45, cy_ + rr * 0.02), (cx_ - rr * 0.1, cy_ + rr * 0.38), (cx_ + rr * 0.5, cy_ - rr * 0.35)]
+                L1 = math.dist(pts[0], pts[1]); L2 = math.dist(pts[1], pts[2]); lw = int(max(3, rr * 0.22))
+                drawn = clamp((c.lt - t0 - 0.3) / 0.2) * (L1 + L2)
+                if drawn > 0:
+                    a = min(1, drawn / L1); d.line([pts[0], (pts[0][0] + (pts[1][0] - pts[0][0]) * a, pts[0][1] + (pts[1][1] - pts[0][1]) * a)], fill=(255, 255, 255, 255), width=lw)
+                    if drawn > L1:
+                        b = min(1, (drawn - L1) / L2); d.line([pts[1], (pts[1][0] + (pts[2][0] - pts[1][0]) * b, pts[1][1] + (pts[2][1] - pts[1][1]) * b)], fill=(255, 255, 255, 255), width=lw, joint='curve')
+            else:
+                d.ellipse([cx_ - cr, cy_ - cr, cx_ + cr, cy_ + cr], outline=(255, 255, 255, 110), width=max(2, int(3 * u)))
+            pill.alpha_composite(tim, (int(ph * 1.0), int((ph - tim.height) / 2)))
+            comp(c, shadowed(pill, 14, 8, 120), px - 28, y - 28 + 8 * u * (1 - k), al * clamp((c.lt - t0) / 0.1))
+        y += rh + gap
+
+
+@effect('oa-cover', 'OneAlpha magazine cover: masthead behind your head, cover lines beside you, works on close-ups')
+def fx_oa_cover(c, e):
+    W, H = c.W, c.H; u = W / 1080; k = ease_out(c.lt / 0.35); al = fade(c, e)
+    make_room(c, room_k(c, e), float(e.o.get('room', 0.38)), 0.45)
+    c.img = c.img * (1 - 0.4 * k) + fx.grade(c.img, 'pop') * 0.4 * k
+    col = fx.rgb(e.o.get('color'), CRIMSON)
+    title = e.o.get('text', 'ONEALPHA').upper()
+    mast = cached(e, 'm', lambda: fx.fit_text(title, W * 0.9, 'anton', 600 * u, fill=col))
+    head_top = c.fy - c.fw * 0.95
+    mh = mast.height; my = clamp(head_top + mh * 0.18 - mh / 2, 250 * u + mh / 2, H * 0.4)  # head overlaps only the bottom of the title
+    place(c, mast, W / 2, my - (1 - k) * 60 * u, 1, 0, al * k, behind=True)
+    iss = cached(e, 'i', lambda: text_img(e.o.get('issue', 'THE GROWTH ISSUE  ·  2026'), 30 * u, 'mono', (255, 255, 255), shadow=3))
+    place(c, iss, W / 2, my - mh / 2 + 10 * u, 1, 0, al * k, behind=True)
+    lines = e.o.get('lines', "Chennai's|next industrial|address").split('|')
+    y = max(c.fy + c.fw * 0.9, H * 0.50); maxw = W * 0.40
+    for j, ln in enumerate(lines):
+        big = j == 0
+        im = cached(e, ('l', j), lambda: fx.fit_text(ln, maxw, 'serif' if big else 'montb', (96 if big else 54) * u,
+                                                  fill=(255, 255, 255) if big else (255, 255, 255), shadow=8))
+        kj = ease_out((c.lt - 0.2 - 0.1 * j) / 0.3)
+        comp(c, im, 60 * u - (1 - kj) * 60 * u, y, al * kj); y += im.height * 0.82
+    def barcode():
+        rnd = random.Random(1); bw, bh = int(W * 0.16), int(W * 0.09)
+        im = Image.new('RGBA', (bw, bh), (255, 255, 255, 255)); d = ImageDraw.Draw(im); x = 8
+        while x < bw - 8:
+            w = rnd.choice((2, 2, 3, 5)); d.rectangle([x, 6, x + w - 1, bh - 18], fill=(0, 0, 0, 255)); x += w + rnd.choice((2, 3, 4))
+        return im
+    bc = cached(e, 'b', barcode)
+    comp(c, bc, W - 70 * u - bc.width, H - 420 * u - bc.height, al * k)
 
 
 if __name__ == '__main__':

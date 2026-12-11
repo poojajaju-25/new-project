@@ -43,20 +43,19 @@
    "end": 9.5
   },
   {
-   "fx": "checklist",
-   "title": "Why OneAlpha",
-   "text": "Grade-A sheds::ready|Near Chennai port::45 min|Built-to-suit::any size|Solar rooftops::ESG",
+   "fx": "oa-checklist",
    "start": 9.5,
-   "end": 11.4
+   "end": 11.4,
+   "title": "Why OneAlpha",
+   "text": "Grade-A sheds|45 min to Chennai port|Built-to-suit|Solar rooftops"
   },
   {
-   "fx": "cover-star",
+   "fx": "oa-cover",
+   "start": 11.4,
+   "end": 13.3,
    "text": "ONEALPHA",
    "issue": "THE GROWTH ISSUE  \u00b7  2026",
-   "lines": "Chennai's|next|industrial|address",
-   "color": "#B5191D",
-   "start": 11.4,
-   "end": 13.3
+   "lines": "Chennai's|next industrial|address"
   },
   {
    "fx": "lean-in",
