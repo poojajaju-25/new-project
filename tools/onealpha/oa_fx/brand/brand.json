@@ -1,0 +1,17 @@
+{
+  "name": "OneAlpha Ventures",
+  "colors": {
+    "primary_crimson": "#B5191D",
+    "crimson_light": "#D8343A",
+    "slate_grey": "#666666",
+    "crisp_white": "#FFFFFF",
+    "dark_frosted_glass": "rgba(20, 23, 26, 0.8)",
+    "glass_border": "rgba(255, 255, 255, 0.14)",
+    "background": "#191919",
+    "surface": "#323231"
+  },
+  "fonts": {"headings": "Unbounded (variable, 900 for hooks)", "body": "Inter (variable)"},
+  "logo": "onealpha-logo.png (temporary, keyed from the website; replace with the official file)",
+  "video": {"width": 1080, "height": 1920, "fps": 30},
+  "safe_zone_px": {"top": 220, "bottom": 380, "side": 70}
+}

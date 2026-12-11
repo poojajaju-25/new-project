@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rebuilds base.mp4 (not in git, 26 MB): five demo talking clips from ffmpeg-skill, cropped to 9:16, frame-exact, with a music bed.
-# Then: $FX/.venv/bin/python tools/onealpha/onealpha_fx.py --plan plan.json base.mp4 ../../../exports/onealpha-17-effects-demo.mp4
+# Then: tools/onealpha/oa_fx/.venv/bin/python tools/onealpha/oa_fx/oa_fx.py --plan plan.json base.mp4 ../../../exports/onealpha-17-effects-demo.mp4
 set -e
 D=${DEMOS:-path/to/ffmpeg-skill/demos/footage}; M=${MUSIC:-$HOME/.claude/skills/ghost-editor/library/music/digital-clouds.mp3}
 V="crop=ih*9/16:ih,scale=1080:1920:flags=lanczos,fps=30,setsar=1"
