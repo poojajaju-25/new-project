@@ -657,7 +657,12 @@ def fx_lighting(f, j):
     a = 1.0 if fd <= 0 else smooth(f.lt / fd) * (smooth((j.d - f.lt) / fd) if str(j.o.get('fade_out', 1)) != '0' else 1)
     a *= float(j.o.get('amount', 1.0))
     bg, pm = light_maps(f, name)
-    P = cv2.GaussianBlur(person_alpha(f, 1.6), (0, 0), 2.0 * U(f))[..., None]
+    # which light each pixel gets: the person's light reaches a little past the mask, so loose hair
+    # and soft edges are lit like the person, not like the wall (no pale fringe)
+    core = (f.m > 0.2).astype(np.uint8)
+    r = int(max(5, f.fw * 0.09)) | 1
+    grown = cv2.GaussianBlur(cv2.dilate(core, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r))).astype(np.float32), (0, 0), r * 0.35)
+    P = np.maximum(cv2.GaussianBlur(person_alpha(f, 1.6), (0, 0), 2.0 * U(f)), grown)[..., None]
     lit = np.clip(f.img * (bg * (1 - P) + pm * P), 0, 1)
     f.img = f.img + (lit - f.img) * a
     if str(j.o.get('title', '0')) not in ('0', '', 'false'):
