@@ -1,6 +1,6 @@
 ---
 name: onealpha-effects
-description: OneAlpha Ventures video effects for vertical talking-head reels, standalone and close-up safe. 17 brand-styled effects (phone mockup, paper cut, UI world, chart grow, glass type, orbit, headline wall, vertigo, frame break, green screen, couch wall, zoom-through cut, cover story, checklist, doodle boil, digital zoom, pull-back reveal) plus a logo watermark, chroma background and demo labels. Use when the user asks for any of these effects, for OneAlpha-branded effects, or for an effects demo reel.
+description: OneAlpha Ventures video effects for vertical talking-head reels, standalone and close-up safe. 17 brand-styled effects (phone mockup, paper cut, UI world, chart grow, glass type, orbit, headline wall, vertigo, frame break, green screen, couch wall, zoom-through cut, cover story, checklist, doodle boil, digital zoom, pull-back reveal), 20 lighting looks (spotlight, neon, noir, golden hour, rim light, silhouette, crimson and more) plus a logo watermark, chroma background and demo labels. Use when the user asks for any of these effects, for a lighting look or relighting, for OneAlpha-branded effects, or for an effects demo reel.
 ---
 
 # OneAlpha effects
@@ -54,8 +54,11 @@ Plan format: `{"effects":[{"fx":"chart-grow","start":5.7,"end":7.6,"text":"LEASE
 | `doodle-boil` | A marker circle, an arrow, a label and sparkles that wobble like hand-drawn animation, never on the face | `text`, `color`, `room` |
 | `digital-zoom` | A fast punch-in on the face with a little motion blur | `zoom`, `speed` |
 | `pull-back` | The camera pulls back to reveal you on the big screen in a hall | `bg`, `focus_x`, `screen_y`, `text` |
+| `lighting` | Relights the shot with a named lighting look, built from the person mask and the face | `look` (see below), `title` (1 = show the look name), `text`, `num` (e.g. `01/20`), `fade` (0 = hard cut) |
 | `logo` | The OneAlpha logo in the top-right safe zone | `logo` (path), `height` |
 | `label` | A "01/17  NAME" pill near the bottom (for demo reels) | `text` (`01/17\|Name`) |
+
+**Lighting looks** (`look=`): `spotlight`, `backlight`, `blue-hour`, `neon`, `top-light`, `side-light`, `tungsten`, `under-light`, `low-key`, `high-key`, `noir`, `silhouette`, `rim-light`, `rembrandt`, `moonlight`, `flashlight`, `screen-light`, `hard-light`, `golden-hour`, and `crimson` (the brand look). They work best on shots where the wall behind the person is visible. Back-to-back looks: set `fade` to 0 so they cut cleanly. Demo plan: `public/projects/lighting-looks/plan.json`.
 
 **Close-up safe.** `checklist`, `chart-grow`, `cover-story`, `couch-wall` and `doodle-boil` pull a tight shot back into a rounded card with a dark blurred surround, so text never lands on the face. `room` sets the face width as a fraction of the frame.
 

@@ -1,0 +1,189 @@
+{
+ "effects": [
+  {
+   "fx": "lighting",
+   "start": 0.0,
+   "end": 1.6,
+   "look": "spotlight",
+   "title": 1,
+   "num": "01/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 1.6,
+   "end": 3.2,
+   "look": "backlight",
+   "title": 1,
+   "num": "02/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 3.2,
+   "end": 4.8,
+   "look": "blue-hour",
+   "title": 1,
+   "num": "03/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 4.8,
+   "end": 6.4,
+   "look": "neon",
+   "title": 1,
+   "num": "04/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 6.4,
+   "end": 8.0,
+   "look": "top-light",
+   "title": 1,
+   "num": "05/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 8.0,
+   "end": 9.6,
+   "look": "side-light",
+   "title": 1,
+   "num": "06/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 9.6,
+   "end": 11.2,
+   "look": "tungsten",
+   "title": 1,
+   "num": "07/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 11.2,
+   "end": 12.8,
+   "look": "under-light",
+   "title": 1,
+   "num": "08/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 12.8,
+   "end": 14.4,
+   "look": "low-key",
+   "title": 1,
+   "num": "09/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 14.4,
+   "end": 16.0,
+   "look": "high-key",
+   "title": 1,
+   "num": "10/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 16.0,
+   "end": 17.6,
+   "look": "noir",
+   "title": 1,
+   "num": "11/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 17.6,
+   "end": 19.2,
+   "look": "silhouette",
+   "title": 1,
+   "num": "12/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 19.2,
+   "end": 20.8,
+   "look": "rim-light",
+   "title": 1,
+   "num": "13/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 20.8,
+   "end": 22.4,
+   "look": "rembrandt",
+   "title": 1,
+   "num": "14/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 22.4,
+   "end": 24.0,
+   "look": "moonlight",
+   "title": 1,
+   "num": "15/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 24.0,
+   "end": 25.6,
+   "look": "flashlight",
+   "title": 1,
+   "num": "16/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 25.6,
+   "end": 27.2,
+   "look": "screen-light",
+   "title": 1,
+   "num": "17/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 27.2,
+   "end": 28.8,
+   "look": "hard-light",
+   "title": 1,
+   "num": "18/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 28.8,
+   "end": 30.4,
+   "look": "golden-hour",
+   "title": 1,
+   "num": "19/20",
+   "fade": 0
+  },
+  {
+   "fx": "lighting",
+   "start": 30.4,
+   "end": 32.0,
+   "look": "crimson",
+   "title": 1,
+   "num": "20/20",
+   "fade": 0
+  },
+  {
+   "fx": "logo",
+   "start": 0,
+   "end": 32.0
+  }
+ ]
+}
