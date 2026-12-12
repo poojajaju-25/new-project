@@ -598,98 +598,69 @@ def fx_doodle_boil(f, j):
 
 
 # =============== lighting looks ===============
-# Each look relights the shot from the person mask and the face: (wall light, wall tint, person light, person tint, extras).
-LOOKS = {
-    'spotlight':   dict(wall=0.18, wt=(1.0, 0.97, 0.95), body=0.95, bt=(1.0, 0.95, 0.92), spot=(0.55, 1.35), shadow=0.6),
-    'backlight':   dict(wall=1.35, wt=(1.0, 0.72, 0.45), body=0.55, bt=(0.9, 0.62, 0.5), glow=(1.0, 0.65, 0.35), rim=(1.0, 0.75, 0.45)),
-    'blue-hour':   dict(wall=0.62, wt=(0.55, 0.62, 0.95), body=0.62, bt=(0.6, 0.6, 0.9)),
-    'neon':        dict(wall=0.45, wt=(0.75, 0.55, 0.9), body=0.55, bt=(0.85, 0.55, 0.85), neon=(1.0, 0.1, 0.65)),
-    'top-light':   dict(wall=0.32, wt=(0.85, 0.85, 0.95), body=0.7, bt=(1.0, 0.95, 0.9), dir=(0, -1)),
-    'side-light':  dict(wall=0.5, wt=(0.75, 0.82, 0.9), body=0.85, bt=(0.95, 0.95, 1.0), dir=(-1, 0)),
-    'tungsten':    dict(wall=0.65, wt=(1.0, 0.6, 0.38), body=0.8, bt=(1.0, 0.62, 0.42)),
-    'under-light': dict(wall=0.3, wt=(0.8, 0.65, 0.6), body=0.8, bt=(1.0, 0.85, 0.75), dir=(0, 1), shadow=0.55, cast=(0, -1)),
-    'low-key':     dict(wall=0.22, wt=(0.85, 0.85, 0.9), body=0.55, bt=(1.0, 0.95, 0.95), dir=(-1, 0)),
-    'high-key':    dict(wall=1.45, wt=(1.0, 1.0, 1.02), body=1.25, bt=(1.0, 0.98, 0.98), flat=0.45),
-    'noir':        dict(wall=0.75, wt=(1, 1, 1), body=0.8, bt=(1, 1, 1), blinds=0.75, bw=True, contrast=1.35),
-    'silhouette':  dict(wash=0.55, wall=1.5, wt=(1.0, 1.0, 1.0), body=0.12, bt=(0.8, 0.8, 0.85)),
-    'rim-light':   dict(wall=0.4, wt=(0.75, 0.7, 0.85), body=0.25, bt=(0.8, 0.75, 0.9), glow=(0.9, 0.85, 1.0), rim=(1.0, 0.95, 1.0)),
-    'rembrandt':   dict(wall=0.45, wt=(0.9, 0.72, 0.62), body=0.8, bt=(1.0, 0.82, 0.7), dir=(-1, -0.5), hard=True),
-    'moonlight':   dict(wall=0.65, wt=(0.2, 0.5, 1.0), body=0.6, bt=(0.35, 0.55, 1.0), blinds=0.45),
-    'flashlight':  dict(wall=0.15, wt=(1, 1, 1), body=1.05, bt=(1, 1, 1), spot=(0.75, 1.6), shadow=0.85, cast=(1, 0)),
-    'screen-light': dict(wall=0.38, wt=(0.6, 0.7, 0.85), body=0.75, bt=(0.7, 0.85, 1.05), dir=(0, 0.6)),
-    'hard-light':  dict(wall=1.15, wt=(1.0, 1.0, 1.02), body=1.05, bt=(1, 1, 1), blinds=0.55, contrast=1.15),
-    'golden-hour': dict(wall=1.0, wt=(1.0, 0.75, 0.55), body=0.95, bt=(1.0, 0.78, 0.6), blinds=0.35, glow=(1.0, 0.7, 0.4)),
-    'crimson':     dict(wall=0.4, wt=(0.95, 0.35, 0.35), body=0.7, bt=(1.0, 0.75, 0.72), neon=(0.71, 0.1, 0.11), dir=(1, 0)),
-}
-LOOK_ALIASES = {'blue': 'blue-hour', 'top': 'top-light', 'side': 'side-light', 'under': 'under-light', 'lowkey': 'low-key',
-                'highkey': 'high-key', 'rim': 'rim-light', 'moon': 'moonlight', 'flash': 'flashlight', 'screen': 'screen-light',
-                'hard': 'hard-light', 'golden': 'golden-hour', 'back': 'backlight', 'spot': 'spotlight', 'brand': 'crimson'}
+# 24 looks measured from a reference reel (looks/build_lighting.py): for each, a light map for the wall and one for the
+# person, placed relative to the face. Applying them multiplies the shot by the same light the reference got.
+_LIGHT = {}
+LOOK_ALIASES = {'spot': 'spotlight', 'back': 'backlight', 'rim': 'rim-light', 'mariposa': 'butterfly', 'moon': 'moonlight',
+                'flash': 'flashlight', 'screen': 'screen-light', 'hard': 'hard-light', 'luz-dura': 'hard-light',
+                'soft': 'soft-light', 'luz-suave': 'soft-light', 'golden': 'golden-hour', 'blue': 'blue-hour', 'neon': 'neon',
+                'proyector': 'projector', 'top': 'top-light', 'cenital': 'top-light', 'side': 'side-light', 'lateral': 'side-light',
+                'fluorescente': 'fluorescent', 'incandescente': 'incandescent', 'tungsten': 'incandescent',
+                'under': 'under-light', 'ascendente': 'under-light', 'lowkey': 'low-key', 'highkey': 'high-key',
+                'filtrada': 'filtered', 'window': 'filtered', 'silueta': 'silhouette'}
+
+
+def light_data():
+    if not _LIGHT:
+        d = np.load(os.path.join(HERE, 'looks', 'lighting24.npz'))
+        _LIGHT.update({k: d[k] for k in d.files})
+    return _LIGHT
+
+
+def look_names(): return [str(n) for n in light_data()['names']]
 
 
 def _look(name):
-    n = str(name).lower().replace(' ', '-').replace('_', '-')
+    n = str(name).lower().strip().replace(' ', '-').replace('_', '-').replace('ó', 'o')
     n = LOOK_ALIASES.get(n, n)
-    if n not in LOOKS: raise SystemExit(f'Unknown look "{name}". Looks: {", ".join(LOOKS)}')
-    return n, LOOKS[n]
+    if n not in look_names(): raise SystemExit(f'Unknown look "{name}". Looks: {", ".join(look_names())}')
+    return n
 
 
-def relight(f, L, j):
-    W, H = f.W, f.H; u = U(f); fw = max(f.fw, 40 * u)
-    img = f.img
-    if L.get('bw'): img = np.repeat((img @ np.float32([0.3, 0.59, 0.11]))[..., None], 3, 2)
-    P = person_alpha(f, 1.6); Pb = cv2.GaussianBlur(P, (0, 0), 6 * u)[..., None]
-    yy, xx = j.keep(('grid', W, H), lambda: tuple(np.mgrid[0:H, 0:W].astype(np.float32)))
-    wall = np.float32(L['wt']) * L['wall']; body = np.float32(L['bt']) * L['body']
-    light = wall * (1 - Pb) + body * Pb                          # per-pixel multiplier
-    add = np.zeros_like(img)
-    if 'dir' in L:                                               # directional key across the person
-        dx, dy = L['dir']; g = ((xx - f.fx) * dx + (yy - f.fy) * dy) / (fw * (0.55 if L.get('hard') else 1.1))
-        side = np.clip(0.5 + g, 0, 1)
-        if not L.get('hard'): side = side * side * (3 - 2 * side)
-        light = light * (1 - Pb) + light * Pb * (0.25 + 1.05 * side[..., None])
-    if 'spot' in L:                                              # circle of light on the wall behind
-        r, gain = L['spot']; cx, cy = f.fx, f.fy + fw * 0.9; R = W * r
-        d = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2) / R
-        disc = np.clip((1 - d) * 18, 0, 1)[..., None]
-        light = light * (1 - disc * (1 - Pb)) + np.float32(L['wt']) * gain * disc * (1 - Pb)
-    if L.get('shadow'):                                          # hard cast shadow of the person on the wall
-        cdx, cdy = L.get('cast', (0.6, 0)); M = np.float32([[1.04, 0, cdx * fw * 1.4 - 0.02 * W], [0, 1.04, cdy * fw * 1.2 - 0.02 * H]])
-        sh = cv2.GaussianBlur(cv2.warpAffine(P, M, (W, H)), (0, 0), 3 * u)[..., None] * (1 - Pb)
-        light = light * (1 - sh * L['shadow'])
-    if 'blinds' in L:                                            # window-blind stripes falling diagonally
-        k = L['blinds']; ph = (xx * 0.55 + yy) / (78 * u)
-        st = j.keep(('blinds', W, H), lambda: cv2.GaussianBlur(np.clip((np.sin(ph * math.pi) + 0.25) * 1.6, 0, 1), (0, 0), 5 * u))
-        win = np.clip((xx / W - 0.15) * 2.5, 0, 1); win = win * win * (3 - 2 * win)
-        light = light * (1 - k * win[..., None] * (1 - st[..., None]) * (0.7 - 0.25 * Pb)) + k * 0.3 * (win * st)[..., None]
-    if 'glow' in L:                                              # soft glow behind the head
-        g = np.exp(-(((xx - f.fx) / (fw * 2.6)) ** 2 + ((yy - f.fy - fw * 0.8) / (fw * 3.4)) ** 2))[..., None]
-        add += g * (1 - Pb) * np.float32(L['glow']) * 0.55
-    if 'rim' in L:                                               # bright edge around the person
-        edge = np.clip(P - cv2.erode(P, np.ones((int(9 * u) | 1,) * 2, np.uint8)), 0, 1)
-        add += cv2.GaussianBlur(edge, (0, 0), 2.5 * u)[..., None] * np.float32(L['rim']) * 0.9
-    if 'neon' in L:                                              # coloured tube light from the left
-        g = np.exp(-((xx - W * 0.02) / (W * 0.28)) ** 2)[..., None]
-        add += g * np.float32(L['neon']) * (0.75 * (1 - Pb) + 0.45 * Pb)
-        light = light * (1 - g * 0.3)
-    if 'wash' in L: add += (1 - Pb) * L['wash']
-    if 'flat' in L:
-        img = img * (1 - L['flat']) + img.mean((0, 1)) * L['flat'] * 0.4 + img * L['flat'] * 0.6
-    out = img * light + add
-    c = L.get('contrast', 1.0)
-    if c != 1.0: out = (out - 0.45) * c + 0.45
-    return np.clip(out, 0, 1)
+def light_maps(f, name):
+    """The wall and person light maps for this look, warped onto this frame around the face."""
+    D = light_data(); W, H = f.W, f.H
+    rw, rh = D['size']; rfx, rfy, rfw = D['face']; gh, gw = D['bg_' + name].shape[:2]
+    cell = rw / gw                                  # reference pixels per map cell
+    q = 4; w, h = W // q, H // q                    # work small, then scale up smoothly
+    out = []
+    for key in ('bg_', 'p_'):
+        if key == 'bg_':                            # the wall: the whole frame's light, slid onto this person
+            s = rw / W
+            ox = clamp(f.fx - rfx / s, -0.25 * W, 0.25 * W); oy = clamp(f.fy - rfy / s, -0.15 * H, 0.15 * H)
+        else:                                       # the person: matched face to face
+            s = clamp(rfw / max(f.fw, 1.0), 0.08, 3.0); ox = f.fx - rfx / s; oy = f.fy - rfy / s
+        M = np.float32([[cell / s / q, 0, ox / q + cell / s / q * 0.5], [0, cell / s / q, oy / q + cell / s / q * 0.5]])
+        src = D[key + name].astype(np.float32)
+        if key == 'p_':                             # keep the light's direction, soften its blotches
+            mean = src.reshape(-1, 3).mean(0); src = mean + (src - mean) * 0.6
+        m = cv2.warpAffine(src, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        m = cv2.GaussianBlur(m, (0, 0), max(1.0, cell / s / q * (0.6 if key == 'bg_' else 1.2)))
+        out.append(cv2.resize(m, (W, H), interpolation=cv2.INTER_LINEAR))
+    return out
 
 
-@effect('lighting', 'relights the shot with a named lighting look (spotlight, neon, noir, golden hour, crimson and 15 more); look=name, title=1 adds a label')
+@effect('lighting', 'relights the shot with one of 24 lighting looks measured from your reference reel (look=name, title=1 adds the name)')
 def fx_lighting(f, j):
-    name, L = _look(j.o.get('look', 'spotlight'))
+    name = _look(j.o.get('look', 'spotlight'))
     fd = float(j.o.get('fade', 0.12))
     a = 1.0 if fd <= 0 else smooth(f.lt / fd) * (smooth((j.d - f.lt) / fd) if str(j.o.get('fade_out', 1)) != '0' else 1)
-    lit = relight(f, L, j)
+    a *= float(j.o.get('amount', 1.0))
+    bg, pm = light_maps(f, name)
+    P = cv2.GaussianBlur(person_alpha(f, 1.6), (0, 0), 2.0 * U(f))[..., None]
+    lit = np.clip(f.img * (bg * (1 - P) + pm * P), 0, 1)
     f.img = f.img + (lit - f.img) * a
     if str(j.o.get('title', '0')) not in ('0', '', 'false'):
-        u = U(f); txt = str(j.o.get('text') or name.replace('-', ' ')).upper()
-        num = str(j.o.get('num', ''))
-        p = label(txt, 54 * u, 'head', WHITE, shadow=int(5 * u))
-        paste(f, p, 70 * u, 250 * u, a)
-        if num: paste(f, label(num, 26 * u, 'mono', (220, 220, 224), shadow=int(3 * u)), 74 * u, 222 * u, a)
+        u = U(f); txt = str(j.o.get('text') or name.replace('-', ' ')).upper(); num = str(j.o.get('num', ''))
+        paste(f, label(txt, 54 * u, 'head', WHITE, shadow=int(5 * u)), 70 * u, 250 * u, min(1.0, a))
+        if num: paste(f, label(num, 26 * u, 'mono', (220, 220, 224), shadow=int(3 * u)), 74 * u, 222 * u, min(1.0, a))
