@@ -659,11 +659,21 @@ def fx_lighting(f, j):
     bg, pm = light_maps(f, name)
     # The person gets the person's light. Round the head (loose hair, the soft mask edge, the wall just behind)
     # nothing may be lit brighter than the person: no pale fringe on the hair and no halo behind the head.
-    P = cv2.GaussianBlur(person_alpha(f, 1.6), (0, 0), 2.0 * U(f))[..., None]
-    q = 4; core = (cv2.resize(f.m, (f.W // q, f.H // q), interpolation=cv2.INTER_AREA) > 0.2).astype(np.uint8)   # work small: fast
-    r = int(max(3, f.fw * 0.5 / q)) | 1
-    near = cv2.GaussianBlur(cv2.dilate(core, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r))).astype(np.float32), (0, 0), r * 0.4)
-    near = cv2.resize(near, (f.W, f.H), interpolation=cv2.INTER_LINEAR)[..., None]
+    P = cv2.GaussianBlur(person_alpha(f, 1.6), (0, 0), 2.0 * U(f))
+    q = 4; W4, H4 = f.W // q, f.H // q                        # mask work is done small: fast
+    m4 = cv2.resize(P, (W4, H4), interpolation=cv2.INTER_AREA)
+    k = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r))
+    e = int(max(3, f.fw * 0.08 / q)) | 1                      # the person mask runs a little past the hair
+    up = lambda a: cv2.resize(a, (f.W, f.H), interpolation=cv2.INTER_LINEAR)
+    shrunk = up(cv2.GaussianBlur(cv2.erode(m4, k(e)), (0, 0), e * 0.5))
+    grown = up(cv2.GaussianBlur(cv2.dilate(m4, k(e)), (0, 0), e * 0.5))
+    # where the person's light is the brighter one, its edge is pulled in (no bright band round the head);
+    # where the wall's is brighter, it is pushed out (no pale fringe on the hair)
+    lum = np.float32([0.3, 0.59, 0.11])
+    brighter = np.clip(((pm @ lum) - (bg @ lum)) * 8 + 0.5, 0, 1)
+    P = (shrunk * brighter + grown * (1 - brighter))[..., None]
+    r = int(max(3, f.fw * 0.5 / q)) | 1                       # round the head nothing outshines the person
+    near = up(cv2.GaussianBlur(cv2.dilate((m4 > 0.2).astype(np.uint8), k(r)).astype(np.float32), (0, 0), r * 0.4))[..., None]
     wall = bg if name == 'silhouette' else bg * (1 - near) + np.minimum(bg, pm) * near   # a silhouette needs its bright wall
     lit = np.clip(f.img * (wall * (1 - P) + pm * P), 0, 1)
     f.img = f.img + (lit - f.img) * a
